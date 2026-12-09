@@ -176,6 +176,11 @@ replace_golang() {
 
 trap 'endgroup' ERR
 
+if [ -n "$MIRROR_HOST" ]; then
+	export FILE_HOST="$MIRROR_HOST"
+	export UPSTREAM_URL="$MIRROR_HOST"
+fi
+
 group "bash setup.sh"
 # snapshot containers don't ship with the SDK to save bandwidth
 # run setup.sh to download and extract the SDK
