@@ -190,7 +190,17 @@ if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
 		ls -la "$archive_cache_dir" 2>&1 || true
 
 		before_count=$(ls -1 sha256sums *.tar.* 2>/dev/null | wc -l || true)
-		cp -f "$archive_cache_dir/sha256sums" "$archive_cache_dir"/*.tar.* . 2>&1 || echo "[sdk-archive-cache] warn: restore copy returned non-zero (no sha256sums or *.tar.* in cache_dir)"
+		if [ -f "$archive_cache_dir/sha256sums" ]; then
+			cp -f "$archive_cache_dir/sha256sums" . 2>&1 || echo "[sdk-archive-cache] warn: failed to copy sha256sums"
+		else
+			echo "[sdk-archive-cache] info: no sha256sums in $archive_cache_dir"
+		fi
+
+		if compgen -G "$archive_cache_dir/*.tar.*" >/dev/null 2>&1; then
+			cp -f "$archive_cache_dir"/*.tar.* . 2>&1 || echo "[sdk-archive-cache] warn: failed to copy *.tar.*"
+		else
+			echo "[sdk-archive-cache] info: no *.tar.* archives in $archive_cache_dir"
+		fi
 		after_count=$(ls -1 sha256sums *.tar.* 2>/dev/null | wc -l || true)
 		echo "[sdk-archive-cache] restore summary in $(pwd): before=$before_count after=$after_count"
 		ls -lh sha256sums *.tar.* 2>&1 || true
