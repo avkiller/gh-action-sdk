@@ -175,10 +175,34 @@ replace_golang() {
 }
 
 trap 'endgroup' ERR
-
+# 镜像地址配置
 if [ -n "$MIRROR_HOST" ]; then
 	export FILE_HOST="$MIRROR_HOST"
 	export UPSTREAM_URL="$MIRROR_HOST"
+fi
+# 仅在 SDK_ARCHIVE_CACHE=1 时启用归档缓存与 setup.sh wget 改写
+if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
+	archive_cache_dir="${SDK_ARCHIVE_CACHE_DIR:-/sdk-archive-cache}"
+
+	if [ -d "$archive_cache_dir" ]; then
+		cp -f "$archive_cache_dir/sha256sums" "$archive_cache_dir"/*.tar.* . 2>/dev/null || true
+	fi
+
+	TARGET_LINE='wget -nv "$FILE_HOST/$DOWNLOAD_PATH/$file_name"'
+	if [ -f setup.sh ] && grep -qF "$TARGET_LINE" setup.sh; then
+		sed -i '/wget -nv "\$FILE_HOST\/\$DOWNLOAD_PATH\/\$file_name"/c\
+grep "$file_name" sha256sums > sha256sums_min\
+if [ -f "$file_name" ] && sha256sum -c sha256sums_min >/dev/null 2>&1; then\
+	echo "Using cached archive: $file_name"\
+else\
+	rm -f "$file_name" "${file_name}.1"\
+	wget -nv "$FILE_HOST/$DOWNLOAD_PATH/$file_name"\
+	if [ -d "'"$archive_cache_dir"'" ]; then\
+		mkdir -p "'"$archive_cache_dir"'"\
+		cp -f sha256sums "$file_name" "'"$archive_cache_dir"'/" 2>/dev/null || true\
+	fi\
+fi' setup.sh
+	fi
 fi
 
 group "bash setup.sh"
