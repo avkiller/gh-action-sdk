@@ -53,6 +53,7 @@ runs:
 
         if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
           sdk_archive_cache_arch="${ARCH:-mips_24kc}"
+          sdk_archive_cache_container="${CONTAINER:-ghcr.io/openwrt/sdk}"
           sdk_archive_cache_scope="${sdk_archive_cache_container}-${sdk_archive_cache_arch}"
           sdk_archive_cache_scope="${sdk_archive_cache_scope//[^A-Za-z0-9_.-]/-}"
           sdk_archive_cache_prefix="${SDK_ARCHIVE_CACHE_PREFIX:-sdk_archive-cache-${RUNNER_OS:-Linux}-$sdk_archive_cache_scope}"
