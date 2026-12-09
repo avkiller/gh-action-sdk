@@ -142,6 +142,7 @@ runs:
           --env REPLACE_GOLANG_COMMIT \
           --env INDEX \
           --env V \
+          --env MIRROR_HOST \
           "${ccache_args[@]}" \
           "${sdk_cache_args[@]}" \
           -v ${{ steps.inputs.outputs.artifacts_dir }}:/artifacts \
