@@ -50,6 +50,27 @@ runs:
         else
           echo "sdk_cache_enabled=0" >> "$GITHUB_OUTPUT"
         fi
+
+        if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
+          sdk_archive_cache_arch="${ARCH:-mips_24kc}"
+          sdk_archive_cache_scope="${sdk_archive_cache_container}-${sdk_archive_cache_arch}"
+          sdk_archive_cache_scope="${sdk_archive_cache_scope//[^A-Za-z0-9_.-]/-}"
+          sdk_archive_cache_prefix="${SDK_ARCHIVE_CACHE_PREFIX:-sdk_archive-cache-${RUNNER_OS:-Linux}-$sdk_archive_cache_scope}"
+          echo "sdk_archive_cache_key=$sdk_cache_prefix-${GITHUB_RUN_ID:-0}" >> "$GITHUB_OUTPUT"
+          {
+            echo 'sdk_archive_cache_restore_keys<<EOF'
+            echo "$sdk_archive_cache_prefix-"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+          sdk_archive_cache_dir="${SDK_ARCHIVE_CACHE_DIR:-${RUNNER_TEMP:-$GITHUB_WORKSPACE}/openwrt-sdk-archive-cache}"
+          mkdir -p "$sdk_archive_cache_dir"
+          chmod 777 "$sdk_archive_cache_dir"
+
+          echo "sdk_archive_cache_enabled=1" >> "$GITHUB_OUTPUT"
+          echo "sdk_archive_cache_dir=$sdk_archive_cache_dir" >> "$GITHUB_OUTPUT"
+        else
+            echo "sdk_archive_cache_enabled=0" >> "$GITHUB_OUTPUT"
+        fi
       shell: bash
       id: inputs
     - run: mkdir -p "${{ steps.inputs.outputs.ccache_dir }}"
@@ -74,6 +95,14 @@ runs:
         path: ${{ steps.inputs.outputs.sdk_cache_dir }}
         key: ${{ steps.inputs.outputs.sdk_cache_key }}
         restore-keys: ${{ steps.inputs.outputs.sdk_cache_restore_keys }}
+    -
+      name: Restore SDK ARCHIVE cache
+      if: steps.inputs.outputs.sdk_archive_cache_enabled == '1'
+      uses: actions/cache@v5
+      with:
+        path: ${{ steps.inputs.outputs.sdk_archive_cache_dir }}
+        key: ${{ steps.inputs.outputs.sdk_archive_cache_key }}
+        restore-keys: ${{ steps.inputs.outputs.sdk_archive_cache_restore_keys }}
     - run: sudo chown -R 1000:1000 ${{ steps.inputs.outputs.artifacts_dir }} ${{ steps.inputs.outputs.feed_dir }}
       shell: bash
     - run: sudo chown -R 1000:1000 "${{ steps.inputs.outputs.ccache_dir }}"
@@ -124,6 +153,15 @@ runs:
           )
         fi
 
+        sdk_archive_cache_args=()
+        if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
+          sdk_archive_cache_args=(
+            --env SDK_ARCHIVE_CACHE=1
+            --env SDK_ARCHIVE_CACHE_DIR=/sdk-archive-cache
+            -v "${{ steps.inputs.outputs.sdk_archive_cache_dir }}:/sdk-archive-cache"
+          )
+        fi
+
         docker run --rm \
           --env BUILD \
           --env BUILD_LOG \
@@ -145,6 +183,7 @@ runs:
           --env MIRROR_HOST \
           "${ccache_args[@]}" \
           "${sdk_cache_args[@]}" \
+          "${sdk_archive_cache_args[@]}" \
           -v ${{ steps.inputs.outputs.artifacts_dir }}:/artifacts \
           -v ${{ steps.inputs.outputs.feed_dir }}:/feed \
           sdk
