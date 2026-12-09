@@ -89,17 +89,31 @@ restore_sdk_cache() {
 copy_sdk_cache_entries() {
 	local cache_subdir="$1"
 	local src
-
+	# [优化+排查] 仅在源目录存在时创建缓存子目录并打印当前工作目录与源路径，方便排查目录不一致导致的空缓存
+	echo "[sdk-cache][diag] copy_sdk_cache_entries: pwd=$(pwd) cache_subdir=$cache_subdir target_dir=$SDK_CACHE_DIR/$cache_subdir"
+	if [ ! -d "$cache_subdir" ]; then
+		echo "[sdk-cache][diag] skip copy: source directory '$cache_subdir' does not exist in $(pwd)"
+		return 0
+	fi
 	mkdir -p "$SDK_CACHE_DIR/$cache_subdir"
-	[ -d "$cache_subdir" ] || return 0
 
+	# [排查] 记录本次实际匹配到的候选目录（target-* / hostpkg），定位每次缓存内容差异
+	local matched_count=0
 	while IFS= read -r -d '' src; do
+		matched_count=$((matched_count + 1))
+		echo "[sdk-cache][diag] copying entry #$matched_count: $src -> $SDK_CACHE_DIR/$cache_subdir/$(basename "$src")"
+		# [优化] 先清理目标子目录再拷贝，避免旧目录残留或同名嵌套导致状态不一致
+		rm -rf "$SDK_CACHE_DIR/$cache_subdir/$(basename "$src")"
 		cp -a "$src" "$SDK_CACHE_DIR/$cache_subdir/"
 	done < <(find "$cache_subdir" -mindepth 1 -maxdepth 1 -type d \( -name 'target-*' -o -name 'hostpkg' \) -print0)
+	echo "[sdk-cache][diag] copy_sdk_cache_entries($cache_subdir) done: matched_count=$matched_count"
 }
 
 prune_sdk_cache() {
 	local base
+	# [排查] 记录裁剪前缓存目录占用与一级子目录，对比裁剪前后差异
+	echo "[sdk-cache][diag] prune_sdk_cache start in $SDK_CACHE_DIR"
+	du -sh "$SDK_CACHE_DIR" "$SDK_CACHE_DIR"/* 2>/dev/null || true
 
 	if [ -d "$SDK_CACHE_DIR/build_dir" ]; then
 		while IFS= read -r -d '' base; do
@@ -130,13 +144,41 @@ prune_sdk_cache() {
 			\( -name '*.orig' -o -name '*.rej' \) \
 			-delete 2>/dev/null || true
 	done
+
+	# [排查] 记录裁剪后剩余目录与体积，确认是否因规则误删或目标为空导致体积偏小
+	echo "[sdk-cache][diag] prune_sdk_cache finished; remaining entries:"
+	find "$SDK_CACHE_DIR" -maxdepth 3 2>/dev/null | sort || true
+	du -sh "$SDK_CACHE_DIR" "$SDK_CACHE_DIR"/* "$SDK_CACHE_DIR"/*/* 2>/dev/null || true
 }
 
 save_sdk_cache() {
 	[ "${SDK_CACHE:-0}" = '1' ] || return 0
-
+	
 	SDK_CACHE_DIR="${SDK_CACHE_DIR:-/sdk-cache}"
+    # [优化] 若入口脚本头部设置了 set -f（如 set -ef），局部临时开启通配符展开并在退出前恢复
+	local _sdk_cache_had_noglob=0
+	case "$-" in
+		*f*)
+			_sdk_cache_had_noglob=1
+			set +f
+			echo "[sdk-cache][diag] temporarily disabled noglob (-f) inside save_sdk_cache"
+			;;
+	esac
+    # [排查] 打印保存前工作目录、缓存目录与 build_dir/staging_dir 存在状态，排查每次不一致的根因
+	echo "[sdk-cache][diag] save_sdk_cache start: pwd=$(pwd) SDK_CACHE_DIR=$SDK_CACHE_DIR"
+	ls -ld build_dir staging_dir "$SDK_CACHE_DIR" 2>&1 || true
 
+	# [优化] 若 build_dir 和 staging_dir 均不存在或均无 target-*/hostpkg，跳过覆盖缓存，避免保存空/残缺缓存
+	local _has_src=0
+	if find build_dir staging_dir -mindepth 1 -maxdepth 1 -type d \( -name 'target-*' -o -name 'hostpkg' \) -print -quit 2>/dev/null | grep -q .; then
+		_has_src=1
+	fi
+	if [ "$_has_src" -eq 0 ]; then
+		echo "[sdk-cache][diag] skip saving cache: no target-* or hostpkg found under $(pwd)"
+		[ "$_sdk_cache_had_noglob" -eq 1 ] && set -f
+		return 0
+	fi
+	
 	group "save SDK cache"
 	mkdir -p "$SDK_CACHE_DIR"
 	rm -rf "$SDK_CACHE_DIR/build_dir" "$SDK_CACHE_DIR/staging_dir"
@@ -147,6 +189,12 @@ save_sdk_cache() {
 
 	du -sh "$SDK_CACHE_DIR" || true
 	endgroup
+	
+	# [优化] 恢复进入函数前的 noglob (-f) 状态
+	if [ "$_sdk_cache_had_noglob" -eq 1 ]; then
+		set -f
+		echo "[sdk-cache][diag] restored noglob (-f) at end of save_sdk_cache"
+	fi
 }
 
 replace_golang() {
