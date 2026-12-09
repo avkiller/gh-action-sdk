@@ -213,7 +213,6 @@ else\
 		cp -f sha256sums "$file_name" "'"$archive_cache_dir"'/" 2>/dev/null || true\
 		echo "[sdk-archive-cache] populated cache_dir with $file_name and sha256sums"\
 		ls -lh "'"$archive_cache_dir"'/$file_name" "'"$archive_cache_dir"'/sha256sums" 2>&1 || true\
-		else\
 	fi\
 fi' setup.sh
 	fi
