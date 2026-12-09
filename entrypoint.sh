@@ -195,13 +195,14 @@ if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
 		else
 			echo "[sdk-archive-cache] info: no sha256sums in $archive_cache_dir"
 		fi
+		
         copied_tar=0
-        for tar_file in "$archive_cache_dir"/*.tar.*; do
-	        [ -e "$tar_file" ] || continue
+        while IFS= read -r -d '' tar_file; do
 	        echo "[sdk-archive-cache] copying archive: $tar_file -> $(pwd)/"
 	        cp -f "$tar_file" . 2>&1 && copied_tar=$((copied_tar + 1)) || echo "[sdk-archive-cache] warn: failed to copy $tar_file"
-        done
+        done < <(find "$archive_cache_dir" -maxdepth 1 -type f -name '*.tar.*' -print0 2>/dev/null || true)
         echo "[sdk-archive-cache] copied_tar=$copied_tar"
+		
 		after_count=$(ls -1 sha256sums *.tar.* 2>/dev/null | wc -l || true)
 		echo "[sdk-archive-cache] restore summary in $(pwd): before=$before_count after=$after_count"
 		ls -lh sha256sums *.tar.* 2>&1 || true
