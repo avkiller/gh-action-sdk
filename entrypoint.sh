@@ -205,9 +205,11 @@ if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
 		
 		after_count=$(ls -1 sha256sums *.tar.* 2>/dev/null | wc -l || true)
 		echo "[sdk-archive-cache] restore summary in $(pwd): before=$before_count after=$after_count"
+		set +f
 		ls -lh sha256sums 2>&1 || true
-        ls -lh "$(pwd)"/*.zst 2>&1 || true
+        ls -lh "$(pwd)"/*.tar.* 2>&1 || true
 		ls -lh "$(pwd)" 2>&1 || true
+		set -f
 	else
 		echo "[sdk-archive-cache] warn: cache_dir does not exist: $archive_cache_dir"
 	fi
