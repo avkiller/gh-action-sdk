@@ -183,7 +183,7 @@ fi
 # 仅在 SDK_ARCHIVE_CACHE=1 时启用归档缓存与 setup.sh wget 改写
 if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
 	archive_cache_dir="${SDK_ARCHIVE_CACHE_DIR:-/sdk-archive-cache}"
-	
+	set +f
 	echo "[sdk-archive-cache] enabled=1 cache_dir=$archive_cache_dir workdir=$(pwd)"
 	if [ -d "$archive_cache_dir" ]; then
 		echo "[sdk-archive-cache] cache dir exists, contents:"
@@ -205,15 +205,15 @@ if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
 		
 		after_count=$(ls -1 sha256sums *.tar.* 2>/dev/null | wc -l || true)
 		echo "[sdk-archive-cache] restore summary in $(pwd): before=$before_count after=$after_count"
-		set +f
+		
 		ls -lh sha256sums 2>&1 || true
         ls -lh "$(pwd)"/*.tar.* 2>&1 || true
 		ls -lh "$(pwd)" 2>&1 || true
-		set -f
+		
 	else
 		echo "[sdk-archive-cache] warn: cache_dir does not exist: $archive_cache_dir"
 	fi
-
+    set -f
 	TARGET_LINE='wget -nv "$FILE_HOST/$DOWNLOAD_PATH/$file_name"'
 	if [ -f setup.sh ] && grep -qF "$TARGET_LINE" setup.sh; then
 		sed -i '/wget -nv "\$FILE_HOST\/\$DOWNLOAD_PATH\/\$file_name"/c\
