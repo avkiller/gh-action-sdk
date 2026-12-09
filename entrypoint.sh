@@ -209,11 +209,13 @@ if [ "${SDK_ARCHIVE_CACHE:-0}" = '1' ]; then
 		ls -lh sha256sums 2>&1 || true
         ls -lh "$(pwd)"/*.tar.* 2>&1 || true
 		ls -lh "$(pwd)" 2>&1 || true
+		set -f
+		find . -maxdepth 1 -type f -name '*.tar.*' -exec ls -lh {} + 2>&1 || true
 		
 	else
 		echo "[sdk-archive-cache] warn: cache_dir does not exist: $archive_cache_dir"
 	fi
-    set -f
+    
 	TARGET_LINE='wget -nv "$FILE_HOST/$DOWNLOAD_PATH/$file_name"'
 	if [ -f setup.sh ] && grep -qF "$TARGET_LINE" setup.sh; then
 		sed -i '/wget -nv "\$FILE_HOST\/\$DOWNLOAD_PATH\/\$file_name"/c\
