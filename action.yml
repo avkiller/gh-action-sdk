@@ -57,7 +57,7 @@ runs:
           sdk_archive_cache_scope="${sdk_archive_cache_container}-${sdk_archive_cache_arch}"
           sdk_archive_cache_scope="${sdk_archive_cache_scope//[^A-Za-z0-9_.-]/-}"
           sdk_archive_cache_prefix="${SDK_ARCHIVE_CACHE_PREFIX:-sdk-archive-cache-${RUNNER_OS:-Linux}-$sdk_archive_cache_scope}"
-          echo "sdk_archive_cache_key=$sdk_archive_cache_prefix-${GITHUB_RUN_ID:-0}" >> "$GITHUB_OUTPUT"
+          echo "sdk_archive_cache_key=$sdk_archive_cache_prefix" >> "$GITHUB_OUTPUT"
           {
             echo 'sdk_archive_cache_restore_keys<<EOF'
             echo "$sdk_archive_cache_prefix-"
